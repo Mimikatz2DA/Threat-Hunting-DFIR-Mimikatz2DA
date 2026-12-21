@@ -25,7 +25,6 @@ Detects object upload events in Amazon S3, including PutObject, UploadPart, Crea
 // AWS S3 FILE UPLOAD ACTIVITY
 // Configurable Targets | OR-Based Matching
 // ============================================================
-
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
@@ -33,7 +32,6 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-
 // S3 UPLOAD INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
