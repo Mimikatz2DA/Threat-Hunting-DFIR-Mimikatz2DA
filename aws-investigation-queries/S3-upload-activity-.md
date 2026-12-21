@@ -25,6 +25,15 @@ AWSCloudTrail
 | where TimeGenerated > ago(7d)
 | where EventSource == "s3.amazonaws.com"
 | where EventName in ("PutObject", "UploadPart", "CompleteMultipartUpload", "CreateMultipartUpload")
+| extend DateTimeUTC = strcat(
+    format_datetime(Timestamp, "yyyy-MM-dd"),
+    "T",
+    format_datetime(Timestamp, "HH"),
+    ":",
+    format_datetime(Timestamp, "mm"),
+    ":",
+    format_datetime(Timestamp, "ss"),
+    "Z"
 | extend 
     BucketName = tostring(parse_json(RequestParameters).bucketName),
     ObjectKey  = tostring(parse_json(RequestParameters).key),
@@ -33,7 +42,7 @@ AWSCloudTrail
     AccessKey  = UserIdentityAccessKeyId,
     UserAgent  = UserAgent
 | project 
-    TimeGenerated,
+    DateTimeUTC,
     EventName,
     BucketName,
     ObjectKey,
