@@ -59,12 +59,12 @@ AWSCloudTrail
     Role             = tostring(parse_json(RequestParameters).role),
     Handler          = tostring(parse_json(RequestParameters).handler)
 | where
-    (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
-    and (array_length(TargetAccounts) == 0 or AWSAccountId in (TargetAccounts))
-    and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
-    and (array_length(TargetIdentityArns) == 0 or UserArn in~ (TargetIdentityArns))
-    and (array_length(TargetAccessKeys) == 0 or AccessKey in (TargetAccessKeys))
-    and (array_length(TargetFunctionNames) == 0 or FunctionName in~ (TargetFunctionNames))
+    (array_length(TargetIPs) > 0 and SourceIP in (TargetIPs))
+    or (array_length(TargetAccounts) > 0 and AWSAccountId in (TargetAccounts))
+    or (array_length(TargetUsers) > 0 and Username in~ (TargetUsers))
+    or (array_length(TargetIdentityArns) > 0 and UserArn in~ (TargetIdentityArns))
+    or (array_length(TargetAccessKeys) > 0 and AccessKey in (TargetAccessKeys))
+    or (array_length(TargetFunctionNames) > 0 and FunctionName in~ (TargetFunctionNames))
 | extend TimeGenerated = strcat(
     format_datetime(TimeGenerated, "yyyy-MM-dd"),
     "T",
