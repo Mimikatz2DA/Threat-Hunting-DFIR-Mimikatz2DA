@@ -1,13 +1,13 @@
 # [Query Title]
 
-**Author:** Your Name  
-**Last Updated:** YYYY-MM-DD  
-**Platform:** AWS / Azure / Multi-cloud
+**Author:** Dominic Dal Cerro 
+**Last Updated:** 2026-12-20 
+**Platform:** AWS
 
 ---
 
 ## Description
-Brief explanation of what this hunt detects and why it is valuable during threat hunting or incident response.
+Detects object upload events in Amazon S3, including PutObject, UploadPart, CreateMultipartUpload, and CompleteMultipartUpload. This query helps identify data being written to S3 buckets and is useful for detecting potential data staging, unauthorized uploads, or exfiltration to cloud storage.
 
 ## MITRE ATT&CK Mapping
 - Tactic: Exfiltration
@@ -15,8 +15,8 @@ Brief explanation of what this hunt detects and why it is valuable during threat
 - Technique ID: T1567.002
 
 ## Data Source
-- Primary table(s): 
-- Required logs: 
+- Primary table(s): AWSCloudTrail
+- Required logs: AWS Cloud Trail API Logs
 
 ## Query
 
@@ -28,7 +28,7 @@ AWSCloudTrail
 | extend 
     BucketName = tostring(parse_json(RequestParameters).bucketName),
     ObjectKey  = tostring(parse_json(RequestParameters).key),
-    SourceIP   = SourceIPAddress,
+    SourceIP   = SourceIpAddress,
     UserArn    = UserIdentityArn,
     AccessKey  = UserIdentityAccessKeyId,
     UserAgent  = UserAgent
@@ -42,6 +42,6 @@ AWSCloudTrail
     SourceIP,
     UserAgent,
     RecipientAccountId,
-    EventID
+    AwsEventId
 | order by TimeGenerated desc
 ```
