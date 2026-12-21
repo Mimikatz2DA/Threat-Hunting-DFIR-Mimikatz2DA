@@ -64,25 +64,17 @@ AzureActivity
     )
 // OR-BASED TARGET MATCHING
 | where
-    (
-        array_length(TargetIPs) > 0
-        and SourceIP in (TargetIPs)
-    )
+    (array_length(TargetIPs) > 0
+        and SourceIP in (TargetIPs))
     or
-    (
-        array_length(TargetUsers) > 0
-        and Username in~ (TargetUsers)
-    )
+    (array_length(TargetUsers) > 0
+        and Username in~ (TargetUsers))
     or
-    (
-        array_length(TargetResourceGroups) > 0
-        and ResourceGroupName in~ (TargetResourceGroups)
-    )
+    (array_length(TargetResourceGroups) > 0
+        and ResourceGroupName in~ (TargetResourceGroups))
     or
-    (
-        array_length(TargetFunctionApps) > 0
-        and FunctionAppName in~ (TargetFunctionApps)
-    )
+    (array_length(TargetFunctionApps) > 0
+        and FunctionAppName in~ (TargetFunctionApps))
 // INVESTIGATION OUTPUT
 | project
     TimeGenerated,
