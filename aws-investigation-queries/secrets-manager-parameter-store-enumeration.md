@@ -35,19 +35,15 @@ This query identifies AWS CloudTrail events associated with:
 ```kql
 // AWS Secrets Manager and SSM Parameter Store Enumeration
 // Microsoft Sentinel - AWSCloudTrail
-
 let lookback = 7d;
-
 // Investigation targets
 // Leave empty to include all activity.
 // Multiple values are evaluated using OR logic.
-
 let TargetIPs = dynamic([]);
 let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetRoles = dynamic([]);
 let TargetRegions = dynamic([]);
-
 // AWS Secrets Manager API operations
 let SecretsManagerEvents = dynamic([
     "ListSecrets",
@@ -57,7 +53,6 @@ let SecretsManagerEvents = dynamic([
     "BatchGetSecretValue",
     "GetResourcePolicy"
 ]);
-
 // AWS SSM Parameter Store API operations
 let SSMParameterEvents = dynamic([
     "DescribeParameters",
@@ -66,7 +61,6 @@ let SSMParameterEvents = dynamic([
     "GetParametersByPath",
     "GetParameterHistory"
 ]);
-
 AWSCloudTrail
 | where TimeGenerated >= ago(lookback)
 | where EventSource in~ (
