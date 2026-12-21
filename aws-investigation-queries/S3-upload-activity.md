@@ -26,7 +26,7 @@ Detects object upload events in Amazon S3, including PutObject, UploadPart, Crea
 // Configurable Targets | OR-Based Matching
 // ============================================================
 // INVESTIGATION CONFIGURATION
-let Lookback = 45d;
+let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
 let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
