@@ -1,4 +1,4 @@
-# S3 Upload Actvity
+# S3 Download Actvity
 
 **Author:** Dominic Dal Cerro 
 **Last Updated:** 2026-12-20 
@@ -7,12 +7,12 @@
 ---
 
 ## Description
-Detects object upload events in Amazon S3, including PutObject, UploadPart, CreateMultipartUpload, and CompleteMultipartUpload. This query helps identify data being written to S3 buckets and is useful for detecting potential data staging, unauthorized uploads, or exfiltration to cloud storage.
+Detects object download events in Amazon S3, primarily GetObject (and related data access events). This query is useful for identifying potential data collection or exfiltration activity from S3 buckets, especially when combined with unusual users, IPs, or high volume downloads.
 
 ## MITRE ATT&CK Mapping
-- Tactic: Exfiltration
-- Technique: Exfiltration to Cloud Storage
-- Technique ID: T1567.002
+- Tactic: Collection; Exfiltration
+- Technique: Data from Cloud Storage Object; Exfiltration to Cloud Storage
+- Technique ID: T1530; T1567.002
 
 ## Data Source
 - Primary table(s): AWSCloudTrail
