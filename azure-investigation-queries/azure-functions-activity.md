@@ -29,7 +29,6 @@ Detects creation, modification, deletion, and configuration changes of Azure Fun
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
 let TargetUsers = dynamic([]);
-let TargetUserPrincipals = dynamic([]);
 let TargetResourceGroups = dynamic([]);
 let TargetFunctionApps = dynamic([]);
 // AZURE FUNCTIONS INVESTIGATION
@@ -52,7 +51,6 @@ AzureActivity
 | where
     (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
     and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
-    and (array_length(TargetUserPrincipals) == 0 or UserPrincipalName in~ (TargetUserPrincipals))
     and (array_length(TargetResourceGroups) == 0 or ResourceGroup in~ (TargetResourceGroups))
     and (array_length(TargetFunctionApps) == 0 or FunctionAppName in~ (TargetFunctionApps))
 | extend TimeGenerated = strcat(
