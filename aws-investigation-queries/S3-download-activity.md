@@ -41,30 +41,40 @@ AWSCloudTrail
     "GetObjectVersion",
     "SelectObjectContent"
 )
+// Parse JSON fields once
 | extend
-    SourceIP       = tostring(SourceIpAddress),
-    AWSAccountId   = tostring(RecipientAccountId),
-    Username       = tostring(UserIdentityUserName),
-    UserArn        = tostring(UserIdentityArn),
-    AccessKey      = tostring(UserIdentityAccessKeyId)
+    Request = parse_json(RequestParameters),
+    Additional = parse_json(AdditionalEventData)
+// Normalize investigation fields
+| extend
+    SourceIP = tostring(SourceIpAddress),
+    AWSAccountId = tostring(RecipientAccountId),
+    Username = tostring(UserIdentityUserName),
+    UserArn = tostring(UserIdentityArn),
+    AccessKey = tostring(UserIdentityAccessKeyId)
+// OR-BASED TARGET MATCHING
 | where
-    (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
-    and (array_length(TargetAccounts) == 0 or AWSAccountId in (TargetAccounts))
-    and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
-    and (array_length(TargetIdentityArns) == 0 or UserArn in~ (TargetIdentityArns))
-    and (array_length(TargetAccessKeys) == 0 or AccessKey in (TargetAccessKeys))
-| extend TimeGenerated = strcat(
-    format_datetime(TimeGenerated, "yyyy-MM-dd"),
-    "T",
-    format_datetime(TimeGenerated, "HH:mm:ss.fffffff"),
-    "Z"
-)
+    (array_length(TargetIPs) > 0
+        and SourceIP in (TargetIPs))
+    or
+    (array_length(TargetAccounts) > 0
+        and AWSAccountId in (TargetAccounts))
+    or
+    (array_length(TargetUsers) > 0
+        and Username in~ (TargetUsers))
+    or
+    (array_length(TargetIdentityArns) > 0
+        and UserArn in~ (TargetIdentityArns))
+    or
+    (array_length(TargetAccessKeys) > 0
+        and AccessKey in (TargetAccessKeys))
+
+// Extract S3 object information
 | extend
-    BucketName = tostring(parse_json(RequestParameters).bucketName),
-    ObjectKey  = tostring(parse_json(RequestParameters).key),
-    UserAgent  = tostring(UserAgent),
-    ErrorCode  = tostring(ErrorCode),
-    BytesTransferredOut = tolong(parse_json(AdditionalEventData).bytesTransferredOut)
+    BucketName = tostring(Request.bucketName),
+    ObjectKey = tostring(Request.key),
+    BytesTransferredOut = tolong(Additional.bytesTransferredOut)
+// INVESTIGATION OUTPUT
 | project
     TimeGenerated,
     EventName,
@@ -76,8 +86,10 @@ AWSCloudTrail
     SourceIP,
     UserAgent,
     AWSAccountId,
+    UserIdentityAccountId,
     AwsEventId,
     ErrorCode,
     BytesTransferredOut
+
 | order by TimeGenerated desc
 ```
