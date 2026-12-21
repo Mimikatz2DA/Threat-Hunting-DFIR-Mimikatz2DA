@@ -21,7 +21,7 @@ Detects creation, modification, deletion, and permission changes of AWS Lambda f
 ## Query
 
 ```kql
-============================================================
+// ============================================================
 // AWS LAMBDA FUNCTION MODIFICATION AND PERSISTENCE ACTIVITY
 // Configurable Targets | OR-Based Matching
 // API Version Independent | Startswith Matching
