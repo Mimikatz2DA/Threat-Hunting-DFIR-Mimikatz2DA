@@ -33,16 +33,7 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-let TargetRoles = dynamic([]);               // Optional: filter by role ARN
-
-// VALIDATE WHETHER SCOPE FILTERING IS ENABLED
-let HasTargets =
-    array_length(TargetIPs) > 0
-    or array_length(TargetAccounts) > 0
-    or array_length(TargetUsers) > 0
-    or array_length(TargetIdentityArns) > 0
-    or array_length(TargetAccessKeys) > 0
-    or array_length(TargetRoles) > 0;
+let TargetRoles = dynamic([]);
 
 // STS ASSUME ROLE INVESTIGATION
 AWSCloudTrail
@@ -61,15 +52,13 @@ AWSCloudTrail
     AccessKey         = tostring(UserIdentityAccessKeyId),
     RequestedRole     = tostring(parse_json(RequestParameters).roleArn),
     RoleSessionName   = tostring(parse_json(RequestParameters).roleSessionName)
-| where HasTargets == false or
-    (
-        (array_length(TargetIPs) > 0 and SourceIP in (TargetIPs))
-        or (array_length(TargetAccounts) > 0 and AWSAccountId in (TargetAccounts))
-        or (array_length(TargetUsers) > 0 and Username in~ (TargetUsers))
-        or (array_length(TargetIdentityArns) > 0 and UserArn in~ (TargetIdentityArns))
-        or (array_length(TargetAccessKeys) > 0 and AccessKey in (TargetAccessKeys))
-        or (array_length(TargetRoles) > 0 and RequestedRole in~ (TargetRoles))
-    )
+| where
+    (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
+    and (array_length(TargetAccounts) == 0 or AWSAccountId in (TargetAccounts))
+    and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
+    and (array_length(TargetIdentityArns) == 0 or UserArn in~ (TargetIdentityArns))
+    and (array_length(TargetAccessKeys) == 0 or AccessKey in (TargetAccessKeys))
+    and (array_length(TargetRoles) == 0 or RequestedRole in~ (TargetRoles))
 | extend TimeGenerated = strcat(
     format_datetime(TimeGenerated, "yyyy-MM-dd"),
     "T",
