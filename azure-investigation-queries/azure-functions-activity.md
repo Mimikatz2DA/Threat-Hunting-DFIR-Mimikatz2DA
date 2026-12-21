@@ -46,7 +46,6 @@ AzureActivity
 | extend
     SourceIP          = tostring(CallerIpAddress),
     Username          = tostring(Caller),
-    UserPrincipalName = tostring(parse_json(Identity).claims.upn),
     ResourceGroup     = tostring(ResourceGroup),
     FunctionAppName   = tostring(Resource),
     Operation         = tostring(OperationNameValue)
@@ -68,7 +67,6 @@ AzureActivity
     FunctionAppName,
     ResourceGroup,
     Username,
-    UserPrincipalName,
     SourceIP,
     SubscriptionId,
     ActivityStatusValue,
