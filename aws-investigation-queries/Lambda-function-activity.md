@@ -32,7 +32,7 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-let TargetFunctionNames = dynamic([]);     // Optional: filter by function name
+let TargetFunctionNames = dynamic([]);
 // LAMBDA INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
@@ -48,29 +48,37 @@ AWSCloudTrail
     "TagResource",
     "UntagResource"
 )
+| extend Request = parse_json(RequestParameters)
 | extend
-    SourceIP         = tostring(SourceIpAddress),
-    AWSAccountId     = tostring(RecipientAccountId),
-    Username         = tostring(UserIdentityUserName),
-    UserArn          = tostring(UserIdentityArn),
-    AccessKey        = tostring(UserIdentityAccessKeyId),
-    FunctionName     = tostring(parse_json(RequestParameters).functionName),
-    Runtime          = tostring(parse_json(RequestParameters).runtime),
-    Role             = tostring(parse_json(RequestParameters).role),
-    Handler          = tostring(parse_json(RequestParameters).handler)
+    SourceIP = tostring(SourceIpAddress),
+    AWSAccountId = tostring(RecipientAccountId),
+    Username = tostring(UserIdentityUserName),
+    UserArn = tostring(UserIdentityArn),
+    AccessKey = tostring(UserIdentityAccessKeyId),
+    FunctionName = tostring(Request.functionName),
+    Runtime = tostring(Request.runtime),
+    Role = tostring(Request.role),
+    Handler = tostring(Request.handler)
+// OR-BASED TARGET MATCHING
 | where
-    (array_length(TargetIPs) > 0 and SourceIP in (TargetIPs))
-    or (array_length(TargetAccounts) > 0 and AWSAccountId in (TargetAccounts))
-    or (array_length(TargetUsers) > 0 and Username in~ (TargetUsers))
-    or (array_length(TargetIdentityArns) > 0 and UserArn in~ (TargetIdentityArns))
-    or (array_length(TargetAccessKeys) > 0 and AccessKey in (TargetAccessKeys))
-    or (array_length(TargetFunctionNames) > 0 and FunctionName in~ (TargetFunctionNames))
-| extend TimeGenerated = strcat(
-    format_datetime(TimeGenerated, "yyyy-MM-dd"),
-    "T",
-    format_datetime(TimeGenerated, "HH:mm:ss.fffffff"),
-    "Z"
-)
+    (array_length(TargetIPs) > 0
+        and SourceIP in (TargetIPs))
+    or
+    (array_length(TargetAccounts) > 0
+        and AWSAccountId in (TargetAccounts))
+    or
+    (array_length(TargetUsers) > 0
+        and Username in~ (TargetUsers))
+    or
+    (array_length(TargetIdentityArns) > 0
+        and UserArn in~ (TargetIdentityArns))
+    or
+    (array_length(TargetAccessKeys) > 0
+        and AccessKey in (TargetAccessKeys))
+    or
+    (array_length(TargetFunctionNames) > 0
+        and FunctionName in~ (TargetFunctionNames))
+// OUTPUT
 | project
     TimeGenerated,
     EventName,
