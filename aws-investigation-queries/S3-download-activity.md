@@ -32,13 +32,6 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-// VALIDATE WHETHER SCOPE FILTERING IS ENABLED
-let HasTargets =
-    array_length(TargetIPs) > 0
-    or array_length(TargetAccounts) > 0
-    or array_length(TargetUsers) > 0
-    or array_length(TargetIdentityArns) > 0
-    or array_length(TargetAccessKeys) > 0;
 // S3 DOWNLOAD INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
@@ -49,19 +42,17 @@ AWSCloudTrail
     "SelectObjectContent"
 )
 | extend
-    SourceIP = tostring(SourceIpAddress),
-    AWSAccountId = tostring(RecipientAccountId),
-    Username = tostring(UserIdentityUserName),
-    UserArn = tostring(UserIdentityArn),
-    AccessKey = tostring(UserIdentityAccessKeyId)
-| where HasTargets
-    and (
-        (array_length(TargetIPs) > 0 and SourceIP in (TargetIPs))
-        or (array_length(TargetAccounts) > 0 and AWSAccountId in (TargetAccounts))
-        or (array_length(TargetUsers) > 0 and Username in~ (TargetUsers))
-        or (array_length(TargetIdentityArns) > 0 and UserArn in~ (TargetIdentityArns))
-        or (array_length(TargetAccessKeys) > 0 and AccessKey in (TargetAccessKeys))
-    )
+    SourceIP       = tostring(SourceIpAddress),
+    AWSAccountId   = tostring(RecipientAccountId),
+    Username       = tostring(UserIdentityUserName),
+    UserArn        = tostring(UserIdentityArn),
+    AccessKey      = tostring(UserIdentityAccessKeyId)
+| where
+    (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
+    and (array_length(TargetAccounts) == 0 or AWSAccountId in (TargetAccounts))
+    and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
+    and (array_length(TargetIdentityArns) == 0 or UserArn in~ (TargetIdentityArns))
+    and (array_length(TargetAccessKeys) == 0 or AccessKey in (TargetAccessKeys))
 | extend TimeGenerated = strcat(
     format_datetime(TimeGenerated, "yyyy-MM-dd"),
     "T",
@@ -70,9 +61,9 @@ AWSCloudTrail
 )
 | extend
     BucketName = tostring(parse_json(RequestParameters).bucketName),
-    ObjectKey = tostring(parse_json(RequestParameters).key),
-    UserAgent = tostring(UserAgent),
-    ErrorCode = tostring(ErrorCode),
+    ObjectKey  = tostring(parse_json(RequestParameters).key),
+    UserAgent  = tostring(UserAgent),
+    ErrorCode  = tostring(ErrorCode),
     BytesTransferredOut = tolong(parse_json(AdditionalEventData).bytesTransferredOut)
 | project
     TimeGenerated,
