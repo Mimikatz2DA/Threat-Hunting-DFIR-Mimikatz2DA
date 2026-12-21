@@ -22,7 +22,7 @@ Detects creation, modification, deletion, and permission changes of AWS Lambda f
 
 ```kql
 // ============================================================
-// AWS S3 FILE DOWNLOAD ACTIVITY
+// AWS Lambda Function Activity
 // Configurable Targets | OR-Based Matching
 // ============================================================
 // INVESTIGATION CONFIGURATION
