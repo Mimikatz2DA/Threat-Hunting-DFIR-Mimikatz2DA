@@ -34,39 +34,66 @@ let TargetFunctionApps = dynamic([]);
 // AZURE FUNCTIONS INVESTIGATION
 AzureActivity
 | where TimeGenerated >= ago(Lookback)
-| where OperationNameValue has_any (
+// Relevant Azure Functions and App Service operations
+| where OperationNameValue in~ (
     "Microsoft.Web/sites/functions/write",
     "Microsoft.Web/sites/functions/delete",
     "Microsoft.Web/sites/write",
+    "Microsoft.Web/sites/delete",
     "Microsoft.Web/sites/config/write",
+    "Microsoft.Web/sites/config/delete",
     "Microsoft.Web/sites/publishxml/action",
-    "Microsoft.Web/sites/hostruntime"
+    "Microsoft.Web/sites/hostruntime",
+    "Microsoft.Web/sites/hostruntime/admin/action",
+    "Microsoft.Web/sites/slots/write",
+    "Microsoft.Web/sites/slots/delete"
 )
+// Normalize investigation fields
 | extend
-    SourceIP          = tostring(CallerIpAddress),
-    Username          = tostring(Caller),
-    ResourceGroup     = tostring(ResourceGroup),
-    FunctionAppName   = tostring(Resource),
-    Operation         = tostring(OperationNameValue)
+    SourceIP = tostring(CallerIpAddress),
+    Username = tostring(Caller),
+    ResourceGroupName = tostring(ResourceGroup),
+    ResourceId = tostring(_ResourceId),
+    Operation = tostring(OperationNameValue)
+// Extract function app name from resource ID
+| extend
+    FunctionAppName = extract(
+        @"(?i)/providers/Microsoft\.Web/sites/([^/]+)",
+        1,
+        ResourceId
+    )
+// OR-BASED TARGET MATCHING
 | where
-    (array_length(TargetIPs) == 0 or SourceIP in (TargetIPs))
-    and (array_length(TargetUsers) == 0 or Username in~ (TargetUsers))
-    and (array_length(TargetResourceGroups) == 0 or ResourceGroup in~ (TargetResourceGroups))
-    and (array_length(TargetFunctionApps) == 0 or FunctionAppName in~ (TargetFunctionApps))
-| extend TimeGenerated = strcat(
-    format_datetime(TimeGenerated, "yyyy-MM-dd"),
-    "T",
-    format_datetime(TimeGenerated, "HH:mm:ss.fffffff"),
-    "Z"
-)
+    (
+        array_length(TargetIPs) > 0
+        and SourceIP in (TargetIPs)
+    )
+    or
+    (
+        array_length(TargetUsers) > 0
+        and Username in~ (TargetUsers)
+    )
+    or
+    (
+        array_length(TargetResourceGroups) > 0
+        and ResourceGroupName in~ (TargetResourceGroups)
+    )
+    or
+    (
+        array_length(TargetFunctionApps) > 0
+        and FunctionAppName in~ (TargetFunctionApps)
+    )
+// INVESTIGATION OUTPUT
 | project
     TimeGenerated,
     Operation,
     FunctionAppName,
-    ResourceGroup,
+    ResourceGroup = ResourceGroupName,
     Username,
     SourceIP,
     SubscriptionId,
     ActivityStatusValue,
-    CorrelationId
+    CorrelationId,
+    ResourceId
 | order by TimeGenerated desc
+```
