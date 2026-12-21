@@ -10,7 +10,7 @@
 Brief explanation of what this hunt detects and why it is valuable during threat hunting or incident response.
 
 ## MITRE ATT&CK Mapping
-- Exfiltration
+- Tactic: Exfiltration
 - Technique: Exfiltration to Cloud Storage
 - Technique ID: T1567.002
 
