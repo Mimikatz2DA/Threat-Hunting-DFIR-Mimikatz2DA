@@ -46,7 +46,6 @@ An administrative API event alone does not prove malicious execution or persiste
 // Configurable Targets | OR-Based Matching
 // API Version Independent | Startswith Matching
 // ============================================================
-
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
@@ -54,7 +53,6 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-
 // LAMBDA API EVENT PREFIXES TO MONITOR
 // Prefix matching preserves support for version-suffixed event names.
 let LambdaEventPrefixes = dynamic([
@@ -74,24 +72,20 @@ let LambdaEventPrefixes = dynamic([
     "CreateAlias",
     "UpdateAlias"
 ]);
-
 // LAMBDA FUNCTION AND CONFIGURATION INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
 | where EventSource == "lambda.amazonaws.com"
-
 // API VERSION-INDEPENDENT EVENT MATCHING
 // Keep only rows matching at least one configured prefix.
 | mv-apply EventPrefix = LambdaEventPrefixes to typeof(string) on (
     where EventName startswith EventPrefix
     | take 1
 )
-
 // Parse JSON fields once
 | extend
     Request = parse_json(RequestParameters),
     Response = parse_json(ResponseElements)
-
 // Normalize investigation fields
 | extend
     SourceIP = tostring(SourceIpAddress),
@@ -99,7 +93,6 @@ AWSCloudTrail
     Username = tostring(UserIdentityUserName),
     UserArn = tostring(UserIdentityArn),
     AccessKey = tostring(UserIdentityAccessKeyId)
-
 // OR-BASED TARGET MATCHING
 | where
     (array_length(TargetIPs) > 0
@@ -116,7 +109,6 @@ AWSCloudTrail
     or
     (array_length(TargetAccessKeys) > 0
         and AccessKey in (TargetAccessKeys))
-
 // Extract Lambda resource information
 | extend
     FunctionName = coalesce(
@@ -149,7 +141,6 @@ AWSCloudTrail
     ResourceArn = tostring(Request.resource),
     Tags = tostring(Request.tags),
     TagKeys = tostring(Request.tagKeys)
-
 // Categorize Lambda activity
 | extend
     ActivityCategory = case(
@@ -185,7 +176,6 @@ AWSCloudTrail
             "Function Alias Modification",
         "Other Lambda Activity"
     )
-
 // Record API outcome without assuming successful execution
 | extend
     Outcome = iff(
@@ -193,7 +183,6 @@ AWSCloudTrail
         "NoErrorRecorded",
         "ErrorRecorded"
     )
-
 // INVESTIGATION OUTPUT
 | project
     TimeGenerated,
