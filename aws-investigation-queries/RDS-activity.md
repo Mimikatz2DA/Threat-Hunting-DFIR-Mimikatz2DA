@@ -44,7 +44,6 @@ An API request alone does not prove that a snapshot was shared externally or tha
 // AWS RDS SNAPSHOT AND EXPORT ACTIVITY
 // Configurable Targets | OR-Based Matching
 // ============================================================
-
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
@@ -52,7 +51,6 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-
 // RDS SNAPSHOT AND EXPORT OPERATIONS
 let RDSOperations = dynamic([
     "CreateDBSnapshot",
@@ -66,18 +64,15 @@ let RDSOperations = dynamic([
     "DeleteDBSnapshot",
     "DeleteDBClusterSnapshot"
 ]);
-
 // RDS SNAPSHOT AND EXPORT INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
 | where EventSource == "rds.amazonaws.com"
 | where EventName in~ (RDSOperations)
-
 // Parse JSON fields once
 | extend
     Request = parse_json(RequestParameters),
     Response = parse_json(ResponseElements)
-
 // Normalize investigation fields
 | extend
     SourceIP = tostring(SourceIpAddress),
@@ -85,7 +80,6 @@ AWSCloudTrail
     Username = tostring(UserIdentityUserName),
     UserArn = tostring(UserIdentityArn),
     AccessKey = tostring(UserIdentityAccessKeyId)
-
 // OR-BASED TARGET MATCHING
 | where
     (array_length(TargetIPs) > 0
@@ -102,7 +96,6 @@ AWSCloudTrail
     or
     (array_length(TargetAccessKeys) > 0
         and AccessKey in (TargetAccessKeys))
-
 // Extract RDS resource information
 | extend
     DBInstanceIdentifier = tostring(Request.dBInstanceIdentifier),
@@ -130,7 +123,6 @@ AWSCloudTrail
     SnapshotAttributeName = tostring(Request.attributeName),
     SnapshotAttributeValuesToAdd = tostring(Request.valuesToAdd),
     SnapshotAttributeValuesToRemove = tostring(Request.valuesToRemove)
-
 // Categorize RDS activity
 | extend
     ActivityCategory = case(
@@ -156,7 +148,6 @@ AWSCloudTrail
         ), "Snapshot Deletion",
         "Other RDS Activity"
     )
-
 // Record API outcome without assuming completed operations
 | extend
     Outcome = iff(
@@ -164,7 +155,6 @@ AWSCloudTrail
         "NoErrorRecorded",
         "ErrorRecorded"
     )
-
 // INVESTIGATION OUTPUT
 | project
     TimeGenerated,
