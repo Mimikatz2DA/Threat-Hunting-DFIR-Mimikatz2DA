@@ -41,6 +41,7 @@ This query identifies:
 // AWS S3 FILE UPLOAD ACTIVITY
 // Configurable Events and Targets | OR-Based Matching
 // ============================================================
+
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
@@ -48,6 +49,7 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
+
 // S3 UPLOAD API EVENTS TO MONITOR
 let S3UploadEvents = dynamic([
     "PutObject",
@@ -55,15 +57,18 @@ let S3UploadEvents = dynamic([
     "CompleteMultipartUpload",
     "CreateMultipartUpload"
 ]);
+
 // S3 UPLOAD INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
 | where EventSource == "s3.amazonaws.com"
 | where EventName in~ (S3UploadEvents)
+
 // Parse JSON once
 | extend
     Request = parse_json(RequestParameters),
     Additional = parse_json(AdditionalEventData)
+
 // Normalize investigation fields
 | extend
     SourceIP = tostring(SourceIpAddress),
@@ -71,6 +76,7 @@ AWSCloudTrail
     Username = tostring(UserIdentityUserName),
     UserArn = tostring(UserIdentityArn),
     AccessKey = tostring(UserIdentityAccessKeyId)
+
 // OR-BASED TARGET MATCHING
 | where
     (array_length(TargetIPs) > 0
@@ -87,12 +93,14 @@ AWSCloudTrail
     or
     (array_length(TargetAccessKeys) > 0
         and AccessKey in (TargetAccessKeys))
+
 // Extract S3 upload details
 | extend
     BucketName = tostring(Request.bucketName),
     ObjectKey = tostring(Request.key),
     UploadId = tostring(Request.uploadId),
     BytesTransferredIn = tolong(Additional.bytesTransferredIn)
+
 // Classify upload activity
 | extend UploadStage = case(
     EventName == "PutObject", "Single-part upload",
@@ -101,6 +109,7 @@ AWSCloudTrail
     EventName == "CompleteMultipartUpload", "Multipart completed",
     "Other"
 )
+
 // INVESTIGATION OUTPUT
 | project
     TimeGenerated,
