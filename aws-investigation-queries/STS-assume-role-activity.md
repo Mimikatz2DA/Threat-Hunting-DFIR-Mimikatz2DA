@@ -46,6 +46,7 @@ The query supports configurable investigation targets for source IP addresses, A
 // AWS STS ASSUMED ROLE ACTIVITY
 // Configurable Targets | AND-Based Matching
 // ============================================================
+
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
 let TargetIPs = dynamic(["8.8.8.8"]);
@@ -54,12 +55,14 @@ let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
 let TargetRoles = dynamic([]);
+
 // STS API EVENTS TO MONITOR
 let STSEvents = dynamic([
     "AssumeRole",
     "AssumeRoleWithSAML",
     "AssumeRoleWithWebIdentity"
 ]);
+
 // STS ASSUME ROLE INVESTIGATION
 AWSCloudTrail
 | where TimeGenerated >= ago(Lookback)
