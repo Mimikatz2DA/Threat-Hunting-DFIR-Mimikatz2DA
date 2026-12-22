@@ -1,29 +1,45 @@
-# S3 Upload Actvity
+# AWS S3 Upload Activity
 
-**Author:** Dominic Dal Cerro 
-**Last Updated:** 2026-12-20 
-**Platform:** AWS
+**Author:** Dominic Dal Cerro  
+**Last Updated:** 2026-12-20  
+**Platform:** AWS  
+**Category:** Cloud Security / Threat Hunting
 
 ---
 
 ## Description
-Detects object upload events in Amazon S3, including PutObject, UploadPart, CreateMultipartUpload, and CompleteMultipartUpload. This query helps identify data being written to S3 buckets and is useful for detecting potential data staging, unauthorized uploads, or exfiltration to cloud storage.
 
-## MITRE ATT&CK Mapping
-- Tactic: Exfiltration
-- Technique: Exfiltration to Cloud Storage
-- Technique ID: T1567.002
+Detects Amazon S3 object-upload API activity, including single-part uploads and stages of multipart uploads. This query supports investigation of unauthorized uploads, data staging, and possible exfiltration into cloud storage. An upload event alone does not prove exfiltration.
+
+This query identifies:
+
+- Single-part object uploads
+- Multipart upload initiation, part transfer, and completion
+- Source IPs, principals, accounts, and access keys associated with upload requests
+- Target bucket names, object keys, and upload IDs when present in CloudTrail
+- Transfer-size metadata when recorded
+
+## MITRE ATT&CK
+
+- **Tactic:** Exfiltration
+- **Technique:** Exfiltration Over Web Service: Exfiltration to Cloud Storage
+- **Technique ID:** T1567.002
 
 ## Data Source
-- Primary table(s): AWSCloudTrail
-- Required logs: AWS Cloud Trail API Logs
 
-## Query
+- **Cloud Platform:** Amazon Web Services (AWS)
+- **Log Source:** AWS CloudTrail S3 object-level data events
+- **Primary Table:** `AWSCloudTrail`
+- **Query Language:** Kusto Query Language (KQL)
+
+> **Prerequisite:** S3 object-level CloudTrail data-event logging must be enabled for the relevant buckets. These events are not logged by default, and CloudTrail Event History does not include data events.
+
+## KQL Query
 
 ```kql
 // ============================================================
 // AWS S3 FILE UPLOAD ACTIVITY
-// Configurable Targets | OR-Based Matching
+// Configurable Events and Targets | OR-Based Matching
 // ============================================================
 // INVESTIGATION CONFIGURATION
 let Lookback = 7d;
@@ -32,16 +48,18 @@ let TargetAccounts = dynamic([]);
 let TargetUsers = dynamic([]);
 let TargetIdentityArns = dynamic([]);
 let TargetAccessKeys = dynamic([]);
-// S3 UPLOAD INVESTIGATION
-AWSCloudTrail
-| where TimeGenerated >= ago(Lookback)
-| where EventSource == "s3.amazonaws.com"
-| where EventName in (
+// S3 UPLOAD API EVENTS TO MONITOR
+let S3UploadEvents = dynamic([
     "PutObject",
     "UploadPart",
     "CompleteMultipartUpload",
     "CreateMultipartUpload"
-)
+]);
+// S3 UPLOAD INVESTIGATION
+AWSCloudTrail
+| where TimeGenerated >= ago(Lookback)
+| where EventSource == "s3.amazonaws.com"
+| where EventName in~ (S3UploadEvents)
 // Parse JSON once
 | extend
     Request = parse_json(RequestParameters),
@@ -104,3 +122,84 @@ AWSCloudTrail
     ErrorCode
 | order by TimeGenerated desc
 ```
+
+### Investigation Target Behavior
+
+- The event list is controlled by `S3UploadEvents` at the top of the query.
+- Populated target arrays use **OR logic**: matching any configured target is sufficient.
+- Empty target arrays are ignored; if **all** arrays are empty, the query returns **no results**.
+- The default IP `8.8.8.8` is an example filter and should be replaced with an investigation target.
+- To run an unrestricted hunt, remove the target-matching `where` block, or deliberately add an all-targets-empty bypass.
+
+## Investigation Notes
+
+### S3 Upload API Operations
+
+| API Operation | Description |
+|---|---|
+| `PutObject` | Writes an object to a bucket. |
+| `CreateMultipartUpload` | Initiates a multipart upload. |
+| `UploadPart` | Uploads an individual multipart part. |
+| `CompleteMultipartUpload` | Completes the multipart upload. |
+
+### Upload Context
+
+| Field | Investigation Value |
+|---|---|
+| `BucketName` | Destination bucket extracted from request parameters. |
+| `ObjectKey` | Object path or name, when present. |
+| `UploadId` | Identifier useful for correlating multipart stages. |
+| `BytesTransferredIn` | Transfer metadata if present; not a guaranteed object-size measure. |
+| `UserArn` / `Username` | Identity associated with the API request. |
+| `AccessKey` | Calling access key when available. |
+| `SourceIP` / `UserAgent` | Source and client context. |
+| `AWSAccountId` / `UserIdentityAccountId` | Recipient and calling account context. |
+| `ErrorCode` | Helps distinguish unsuccessful requests. |
+
+### Multipart Upload Investigation
+
+Correlate `CreateMultipartUpload`, `UploadPart`, and `CompleteMultipartUpload` using bucket, object key, upload ID, principal, and timestamps. Do not count every multipart event as a separate completed object upload. Validate successful completion before concluding an object was written.
+
+## Suspicious Activity Indicators
+
+1. Uploads to unfamiliar or newly created buckets.
+2. Uploads by unexpected identities or access keys.
+3. Upload activity from unusual source IP addresses or user agents.
+4. Large or unusually frequent upload activity relative to normal behavior.
+5. Multipart uploads that do not match approved application workflows.
+6. Sensitive-looking object names or unusual destination prefixes.
+7. Upload activity following suspicious identity or permission changes.
+8. Unexpected cross-account S3 write activity.
+9. Repeated failed upload requests followed by successful activity.
+10. Uploads occurring outside approved deployment or backup windows.
+
+## Recommended Investigation Steps
+
+1. **Identify the principal:** Review `UserArn`, `Username`, and `AccessKey`.
+2. **Inspect the destination:** Examine `BucketName`, `ObjectKey`, and bucket ownership.
+3. **Review the source:** Compare `SourceIP` and `UserAgent` with approved workloads.
+4. **Confirm the outcome:** Check `ErrorCode` and original CloudTrail event details.
+5. **Correlate multipart stages:** Use `UploadId` and object metadata to reconstruct the sequence.
+6. **Assess transfer volume:** Treat `BytesTransferredIn` as contextual telemetry, not a definitive total.
+7. **Check related activity:** Review preceding S3 reads, IAM changes, and role assumptions.
+8. **Validate business purpose:** Compare the upload with expected application, deployment, and backup operations.
+
+## False Positives
+
+Legitimate upload activity may originate from:
+
+- Application writes and user uploads
+- Backups and disaster-recovery jobs
+- CI/CD pipelines and deployment systems
+- Log and telemetry delivery
+- ETL and data-processing workflows
+- Cross-account replication or transfer workflows
+- Authorized administrative uploads
+- Security testing and inventory processes
+
+## References
+
+- [AWS: Amazon S3 CloudTrail events](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging-s3-info.html)
+- [AWS: Enable CloudTrail logging for S3 buckets and objects](https://docs.aws.amazon.com/AmazonS3/latest/userguide/enable-cloudtrail-logging-for-s3.html)
+- [AWS: Logging Amazon S3 API calls using CloudTrail](https://docs.aws.amazon.com/AmazonS3/latest/userguide/cloudtrail-logging.html)
+- [MITRE ATT&CK T1567.002: Exfiltration to Cloud Storage](https://attack.mitre.org/techniques/T1567/002/)
